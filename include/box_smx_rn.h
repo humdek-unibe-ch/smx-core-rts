@@ -15,6 +15,46 @@
 #define SMX_OUTDEGREE_smx_rn 0
 
 /**
+ * The routing information.
+ */
+typedef struct smx_rn_route_s
+{
+    /** The new name of the event or NULL */
+    const char* topic;
+    struct {
+        smx_channel_t* items[100];
+        int count;
+    } ports;
+} smx_rn_route_t;
+
+/**
+ * An event routing item.
+ */
+typedef struct smx_rn_event_s
+{
+    const char* topic;
+    unsigned int len;
+    bool has_wildcard;
+    struct {
+        smx_rn_route_t items[100];
+        int count;
+    } routes;
+} smx_rn_event_t;
+
+/**
+ * The state of the routing node
+ */
+typedef struct smx_rn_state_s
+{
+    int last_idx;
+    struct {
+        smx_rn_event_t items[100];
+        int count;
+    } events;
+
+} smx_rn_state_t;
+
+/**
  * Connect a routing node to a channel
  *
  * @param ch    the target channel
