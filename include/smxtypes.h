@@ -6,6 +6,7 @@
  * Type definitions for the runtime system library of Streamix
  */
 
+#include "smxruntime.h"
 #include <stdbool.h>
 #include <pthread.h>
 #include <zlog.h>
@@ -485,6 +486,7 @@ struct smx_rts_shared_state_s
     void ( *cleanup )( void* );
 };
 
+
 /**
  * The main RTS structure holding information about the streamix network.
  */
@@ -497,6 +499,7 @@ struct smx_rts_s
     pthread_barrier_t init_done;    /**< the barrier for syncing initialisation */
     void* conf;                     /**< the application configuration */
     void* args;                     /**< the application arguments */
+    smx_runtime_data_t* runtime[SMX_MAX_NETS];
     pthread_t ths[SMX_MAX_NETS];    /**< the array holding all thread ids */
     smx_channel_t* chs[SMX_MAX_CHS];/**< the array holding all channel pointers */
     smx_net_t* nets[SMX_MAX_NETS];  /**< the array holdaing all net pointers */
