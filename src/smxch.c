@@ -5,7 +5,6 @@
  * Channel and FIFO definitions for the runtime system library of Streamix
  */
 
-#include <errno.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <string.h>
@@ -164,8 +163,8 @@ void smx_channel_change_write_state( smx_channel_t* ch,
 
 /*****************************************************************************/
 smx_channel_t* smx_channel_create( int* ch_cnt, int len,
-        smx_channel_type_t type, int id, const char* name,
-        const char* cat_name )
+        smx_channel_type_t type, smx_channel_semantic_t semantic, int id,
+        const char* name, const char* cat_name )
 {
     pthread_mutexattr_t mutexattr_prioinherit;
     if( id >= SMX_MAX_CHS )
@@ -186,6 +185,7 @@ smx_channel_t* smx_channel_create( int* ch_cnt, int len,
     pthread_mutex_init( &ch->ch_mutex, &mutexattr_prioinherit );
     ch->id = id;
     ch->type = type;
+    ch->semantic = semantic;
     ch->fifo = smx_fifo_create( len );
     ch->collector = NULL;
     ch->guard = NULL;

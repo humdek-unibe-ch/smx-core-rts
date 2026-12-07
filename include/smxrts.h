@@ -29,9 +29,9 @@
 /**
  * Macro to create a streamix channel.
  */
-#define SMX_CHANNEL_CREATE( id, len, type, name )\
-    rts->chs[id] = smx_channel_create( &rts->ch_cnt, len, type, id, #name,\
-            STRINGIFY( ch_ ## name ## _ ## id ) )
+#define SMX_CHANNEL_CREATE( id, len, type, semantic, name )\
+    rts->chs[id] = smx_channel_create( &rts->ch_cnt, len, type, semantic,\
+            id, #name, STRINGIFY( ch_ ## name ## _ ## id ) )
 
 /**
  * Macro to destroy a streamix channel.
@@ -87,9 +87,9 @@
 /**
  * Macro to create a streamix net.
  */
-#define SMX_NET_CREATE( id, net_name, box_name, prio )\
+#define SMX_NET_CREATE( id, net_name, box_name, prio, type )\
     rts->nets[id] = smx_net_create( id, #net_name, #box_name,\
-            STRINGIFY( net_ ## net_name ## _ ## id ), rts, prio )
+            STRINGIFY( net_ ## net_name ## _ ## id ), rts, prio, type )
 
 /**
  * Macro to destroy a streamix net.

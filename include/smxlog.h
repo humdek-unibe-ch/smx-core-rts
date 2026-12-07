@@ -8,6 +8,7 @@
 
 #include <zlog.h>
 #include <pthread.h>
+#include "smxutils.h"
 
 #ifndef SMXLOG_H
 #define SMXLOG_H
@@ -83,6 +84,32 @@
  */
 #define SMX_LOG_NET( net, level, format, ... )\
     SMX_LOG_INTERN( level, SMX_SIG_CAT( net ), format, ##__VA_ARGS__ )
+
+/**
+ * @def SMX_LOG()
+ *
+ * This macro allows to log events to the log file.
+ *
+ * @param h
+ *  The pointer to the net handler.
+ * @param level
+ *  Note that this parameter is not a string but the literal name of the box
+ *  (without quotation marks). Use one of the following levels:
+ *   - `fatal`:   everything went wrong
+ *   - `error`:   an error occured and the net has to terminate
+ *   - `warn`:    The net can continue to execute but the result might be faulty
+ *   - `notice`:  A useful information to report that occurs on initialisation,
+ *                cleanup, or rarely during execution.
+ *   - `info`:    A useful information to report that occurs during execution.
+ *   - `debug`:   Debug information.
+ * @param format
+ *  The [printf](https://linux.die.net/man/3/printf) format string.
+ * @param ...
+ *  The required arguments to be replaced in the printf format string.
+ *
+ */
+#define SMX_LOG( h, level, format, ... )\
+    SMX_LOG_NET( h, level, format, ##__VA_ARGS__ )
 
 /**
  * Define mutex protection and main categories for zlog. Further, initialise

@@ -19,65 +19,12 @@
 #include "smxmsg.h"
 #include "smxprofiler.h"
 #include "smxutils.h"
-
-/*****************************************************************************/
-smx_msg_t* smx_net_collector_read( void* h, smx_collector_t* collector,
-        smx_channel_t** in, int count_in, int* last_idx )
-{
-    int i, ch_count, ready_cnt;
-    smx_msg_t* msg = NULL;
-    smx_channel_t* ch = NULL;
-    int rc = 0;
-
-    pthread_mutex_lock( &collector->col_mutex );
-    while( collector->state == SMX_CHANNEL_PENDING && rc == 0 )
-    {
-        smx_profiler_log_ch( h, in[0], NULL,
-                SMX_PROFILER_ACTION_CH_READ_COLLECTOR_BLOCK,
-                collector->count );
-        SMX_LOG_NET( h, debug, "waiting for message on collector" );
-        rc = pthread_cond_wait( &collector->col_cv, &collector->col_mutex );
-    }
-    pthread_mutex_unlock( &collector->col_mutex );
-
-    if( collector->count > 0 )
-    {
-        ch_count = count_in;
-        i = *last_idx;
-        while( ch_count > 0)
-        {
-            i++;
-            if( i >= count_in )
-                i = 0;
-            ch_count--;
-            ready_cnt = smx_channel_ready_to_read( in[i] );
-            if( ready_cnt > 0 )
-            {
-                ch = in[i];
-                *last_idx = i;
-                break;
-            }
-        }
-        if( ch == NULL )
-        {
-            SMX_LOG_NET( h, error,
-                    "something went wrong: no msg ready in collector (count: %d)",
-                    collector->count );
-            return NULL;
-        }
-        msg = smx_channel_await_and_read( h, ch );
-    }
-    else if( collector->state != SMX_CHANNEL_END )
-    {
-        SMX_LOG_NET( h, warn, "collector is ready but count is 0, aborting" );
-        return NULL;
-    }
-    return msg;
-}
+#include "smxnet_config.h"
 
 /*****************************************************************************/
 smx_net_t* smx_net_create( unsigned int id, const char* name,
-        const char* impl, const char* cat_name, smx_rts_t* rts, int prio )
+        const char* impl, const char* cat_name, smx_rts_t* rts, int prio,
+        smx_net_type_t type )
 {
     int niceness = 0;
     if( id >= SMX_MAX_NETS )
@@ -90,6 +37,7 @@ smx_net_t* smx_net_create( unsigned int id, const char* name,
     if( net == NULL )
         return NULL;
 
+    net->type = type;
     net->sig = smx_malloc( sizeof( struct smx_net_sig_s ) );
     if( net->sig == NULL )
     {
@@ -205,86 +153,6 @@ void smx_net_destroy( smx_net_t* h )
 }
 
 /*****************************************************************************/
-bool smx_net_get_boolean_prop( bson_t* conf, const char* name, const char* impl,
-        unsigned int id, const char* prop )
-{
-    bson_iter_t iter;
-    bson_iter_t child;
-    char search_str[1000];
-    const char* nets = "_nets";
-    sprintf( search_str, "%s.%s.%s.%d.%s", nets, impl, name, id, prop );
-    if( bson_iter_init( &iter, conf )
-            && bson_iter_find_descendant( &iter, search_str, &child )
-            && BSON_ITER_HOLDS_BOOL( &child ) )
-    {
-        return bson_iter_bool( &child );
-    }
-    sprintf( search_str, "%s.%s.%s._default.%s", nets, impl, name, prop );
-    if( bson_iter_init( &iter, conf )
-            && bson_iter_find_descendant( &iter, search_str, &child )
-            && BSON_ITER_HOLDS_BOOL( &child ) )
-    {
-        return bson_iter_bool( &child );
-    }
-    sprintf( search_str, "%s.%s._default.%s", nets, impl, prop );
-    if( bson_iter_init( &iter, conf )
-            && bson_iter_find_descendant( &iter, search_str, &child )
-            && BSON_ITER_HOLDS_BOOL( &child ) )
-    {
-        return bson_iter_bool( &child );
-    }
-    sprintf( search_str, "%s._default.%s", nets, prop );
-    if( bson_iter_init( &iter, conf )
-            && bson_iter_find_descendant( &iter, search_str, &child )
-            && BSON_ITER_HOLDS_BOOL( &child ) )
-    {
-        return bson_iter_bool( &child );
-    }
-
-    return false;
-}
-
-/*****************************************************************************/
-int smx_net_get_int_prop( bson_t* conf, const char* name, const char* impl,
-        unsigned int id, const char* prop )
-{
-    bson_iter_t iter;
-    bson_iter_t child;
-    char search_str[1000];
-    const char* nets = "_nets";
-    sprintf( search_str, "%s.%s.%s.%d.%s", nets, impl, name, id, prop );
-    if( bson_iter_init( &iter, conf )
-            && bson_iter_find_descendant( &iter, search_str, &child )
-            && BSON_ITER_HOLDS_INT32( &child ) )
-    {
-        return bson_iter_int32( &child );
-    }
-    sprintf( search_str, "%s.%s.%s._default.%s", nets, impl, name, prop );
-    if( bson_iter_init( &iter, conf )
-            && bson_iter_find_descendant( &iter, search_str, &child )
-            && BSON_ITER_HOLDS_INT32( &child ) )
-    {
-        return bson_iter_int32( &child );
-    }
-    sprintf( search_str, "%s.%s._default.%s", nets, impl, prop );
-    if( bson_iter_init( &iter, conf )
-            && bson_iter_find_descendant( &iter, search_str, &child )
-            && BSON_ITER_HOLDS_INT32( &child ) )
-    {
-        return bson_iter_int32( &child );
-    }
-    sprintf( search_str, "%s._default.%s", nets, prop );
-    if( bson_iter_init( &iter, conf )
-            && bson_iter_find_descendant( &iter, search_str, &child )
-            && BSON_ITER_HOLDS_INT32( &child ) )
-    {
-        return bson_iter_int32( &child );
-    }
-
-    return false;
-}
-
-/*****************************************************************************/
 int smx_net_get_json_doc( smx_net_t* h, bson_t* conf, const char* name,
         const char* impl, unsigned int id )
 {
@@ -365,46 +233,6 @@ int smx_net_get_json_doc_item( smx_net_t* h, bson_t* conf,
     }
     SMX_LOG_NET( h, debug, "no configuration loaded from '%s'", search_str );
     return -1;
-}
-
-/*****************************************************************************/
-const char* smx_net_get_string_prop( bson_t* conf, const char* name, const char* impl,
-        unsigned int id, const char* prop )
-{
-    bson_iter_t iter;
-    bson_iter_t child;
-    char search_str[1000];
-    const char* nets = "_nets";
-    sprintf( search_str, "%s.%s.%s.%d.%s", nets, impl, name, id, prop );
-    if( bson_iter_init( &iter, conf )
-            && bson_iter_find_descendant( &iter, search_str, &child )
-            && BSON_ITER_HOLDS_UTF8( &child ) )
-    {
-        return bson_iter_utf8( &child, NULL );
-    }
-    sprintf( search_str, "%s.%s.%s._default.%s", nets, impl, name, prop );
-    if( bson_iter_init( &iter, conf )
-            && bson_iter_find_descendant( &iter, search_str, &child )
-            && BSON_ITER_HOLDS_UTF8( &child ) )
-    {
-        return bson_iter_utf8( &child, NULL );
-    }
-    sprintf( search_str, "%s.%s._default.%s", nets, impl, prop );
-    if( bson_iter_init( &iter, conf )
-            && bson_iter_find_descendant( &iter, search_str, &child )
-            && BSON_ITER_HOLDS_UTF8( &child ) )
-    {
-        return bson_iter_utf8( &child, NULL );
-    }
-    sprintf( search_str, "%s._default.%s", nets, prop );
-    if( bson_iter_init( &iter, conf )
-            && bson_iter_find_descendant( &iter, search_str, &child )
-            && BSON_ITER_HOLDS_UTF8( &child ) )
-    {
-        return bson_iter_utf8( &child, NULL );
-    }
-
-    return false;
 }
 
 /*****************************************************************************/
@@ -496,199 +324,131 @@ int smx_net_run( pthread_t* ths, int idx, void* box_impl( void* arg ), void* h )
 }
 
 /*****************************************************************************/
-smx_channel_t* smx_net_source_ch( smx_net_t* net, int idx )
-{
-    smx_channel_err_t err = 0;
-    if( idx < 0 || idx >= net->sig->source.count )
-    {
-        err = SMX_CHANNEL_ERR_BAD_IDX;
-        goto error;
-    }
-
-    return net->sig->source.items[idx].port;
-
-error:
-    SMX_LOG( net, warn, "failed to get source port channel at index %d: %d",
-            idx, err );
-    return NULL;
-}
-
-/*****************************************************************************/
-int smx_net_source_add( smx_net_t* net, int len, struct timespec* timeout,
-        int* idx )
-{
-    int id = net->rts->ch_cnt;
-    int rc;
-    sprintf( net->sig->source.items[net->sig->source.count].cat,
-            "ch_source_%d", id );
-    smx_channel_t* ch = smx_channel_create( &net->rts->ch_cnt, len, SMX_D_FIFO,
-            id, "source", net->sig->source.items[net->sig->source.count].cat );
-
-    if( ch == NULL )
-    {
-        goto error;
-    }
-    ch->sink->net = net;
-    ch->source->net = net;
-
-    if( timeout != NULL )
-    {
-        rc = smx_set_read_timeout( ch, timeout->tv_sec,
-                timeout->tv_nsec );
-        if( rc < 0 )
-        {
-            goto error;
-        }
-    }
-
-    if( idx != NULL )
-    {
-        *idx = net->sig->source.count;
-    }
-    net->sig->source.items[net->sig->source.count].port = ch;
-    net->sig->source.items[net->sig->source.count].callback = NULL;
-    SMX_LOG( net, notice, "added source channel at index %d",
-            net->sig->source.count );
-    net->sig->source.count++;
-
-    return 0;
-
-error:
-    SMX_LOG( net, error, "failed to add internal source channel at index %d",
-            net->sig->source.count );
-    return -1;
-}
-
-/*****************************************************************************/
-int smx_net_source_disable( smx_net_t* net, int idx )
-{
-    smx_channel_err_t err = 0;
-    if( idx < 0 || idx >= net->sig->source.count )
-    {
-        err = SMX_CHANNEL_ERR_BAD_IDX;
-        goto error;
-    }
-
-    net->sig->source.items[idx].port->source->net = NULL;
-    net->sig->source.items[idx].port->sink->net = NULL;
-    SMX_LOG( net, notice, "disabled source channel at index %d", idx );
-
-    return 0;
-
-error:
-    SMX_LOG( net, warn, "failed to disable source port at index %d: %d",
-            idx, err );
-    return -1;
-}
-
-/*****************************************************************************/
-int smx_net_source_enable( smx_net_t* net, int idx )
-{
-    smx_channel_err_t err = 0;
-    if( idx < 0 || idx >= net->sig->source.count )
-    {
-        err = SMX_CHANNEL_ERR_BAD_IDX;
-        goto error;
-    }
-
-    net->sig->source.items[idx].port->source->net = net;
-    net->sig->source.items[idx].port->sink->net = net;
-    SMX_LOG( net, notice, "enabled source channel at index %d", idx );
-
-    return 0;
-
-error:
-    SMX_LOG( net, warn, "failed to enable source port at index %d: %d",
-            idx, err );
-    return -1;
-}
-
-/*****************************************************************************/
-smx_msg_t* smx_net_source_read( smx_net_t* net, int idx )
-{
-    smx_msg_t* msg = NULL;
-    smx_channel_err_t err = 0;
-    if( idx < 0 || idx >= net->sig->source.count )
-    {
-        err = SMX_CHANNEL_ERR_BAD_IDX;
-        goto error;
-    }
-
-    msg = smx_channel_read_rts( net, net->sig->source.items[idx].port );
-    err = smx_get_read_error( net->sig->source.items[idx].port );
-    if( msg == NULL && err < 0 )
-    {
-        if( err == SMX_CHANNEL_ERR_TIMEOUT )
-        {
-            SMX_LOG( net, info, "read timeout at source port %d", idx );
-            return NULL;
-        }
-        goto error;
-    }
-
-    return msg;
-
-error:
-    SMX_LOG( net, warn, "failed to read data from source port at index %d: %d",
-            idx, err );
-    return NULL;
-}
-
-/*****************************************************************************/
-int smx_net_source_register_callback( smx_net_t* net, int idx,
-        smx_source_callback_t callback )
-{
-    smx_channel_err_t err = 0;
-    if( idx < 0 || idx >= net->sig->source.count )
-    {
-        err = SMX_CHANNEL_ERR_BAD_IDX;
-        goto error;
-    }
-    net->sig->source.items[idx].callback = callback;
-    SMX_LOG( net, notice, "registered source channel callback at index %d",
-            idx );
-
-    return 0;
-
-error:
-    SMX_LOG( net, warn,
-            "failed to register callback to source port at index %d: %d",
-            idx, err );
-    return -1;
-}
-
-/*****************************************************************************/
-int smx_net_source_write( smx_net_t* net, int idx, smx_msg_t* msg )
-{
-    int rc;
-    smx_channel_err_t err = 0;
-    if( idx < 0 || idx >= net->sig->source.count )
-    {
-        err = SMX_CHANNEL_ERR_BAD_IDX;
-        goto error;
-    }
-
-    rc = smx_channel_write_rts( net, net->sig->source.items[idx].port, msg );
-    err = smx_get_write_error( net->sig->source.items[idx].port );
-    if( rc < 0 && err < 0 )
-    {
-        goto error;
-    }
-
-    return 0;
-
-error:
-    SMX_LOG( net, warn, "failed to write data to source port at index %d: %d",
-            idx, err );
-    return -1;
-}
-
-/*****************************************************************************/
 void* smx_net_start_routine( smx_net_t* h, int impl( void*, void* ),
         int init( void*, void** ), void cleanup( void*, void* ) )
 {
     return smx_net_start_routine_with_shared_state( h, impl, init,
             cleanup, NULL, NULL, NULL );
+}
+
+/*****************************************************************************/
+static int smx_net_init_shared_state( smx_net_t* h, int init( void*, void** ),
+        void cleanup( void* ) )
+{
+    if( init == NULL || cleanup == NULL || h->shared_state_key == NULL )
+    {
+        return 0;
+    }
+
+    SMX_LOG_NET( h, notice, "pre init net" );
+
+    if( h->static_conf == NULL )
+    {
+        SMX_LOG_NET( h, error, "no static net configuration available" );
+        pthread_barrier_wait( &h->rts->pre_init_done );
+        pthread_barrier_wait( &h->rts->init_done );
+        return -1;
+    }
+
+    pthread_mutex_lock( &h->rts->net_mutex );
+    for( int i = 0; i < h->rts->shared_state_cnt; i++ )
+    {
+        if( strcmp( h->rts->shared_state[i]->key, h->shared_state_key ) == 0 )
+        {
+            h->shared_state = h->rts->shared_state[i]->state;
+            SMX_LOG_NET( h, notice, "using already allocated shared state"
+                    " with key '%s'", h->shared_state_key );
+            break;
+        }
+    }
+    if( h->shared_state == NULL )
+    {
+        h->rts->shared_state[h->rts->shared_state_cnt] = smx_malloc(
+                sizeof( struct smx_rts_shared_state_s ) );
+        h->rts->shared_state[h->rts->shared_state_cnt]->key =
+            h->shared_state_key;
+        h->rts->shared_state[h->rts->shared_state_cnt]->cleanup = cleanup;
+        h->rts->shared_state[h->rts->shared_state_cnt]->state = NULL;
+
+        int rc = init( h, &h->shared_state );
+        h->rts->shared_state[h->rts->shared_state_cnt]->state =
+            h->shared_state;
+        SMX_LOG_NET( h, notice, "shared state allocated with key '%s' at"
+                " position '%d'", h->shared_state_key,
+                h->rts->shared_state_cnt );
+        h->rts->shared_state_cnt++;
+        if( rc < 0 )
+        {
+            SMX_LOG_NET( h, error, "pre initialisation of net failed" );
+            pthread_barrier_wait( &h->rts->pre_init_done );
+            pthread_barrier_wait( &h->rts->init_done );
+            return -1;
+        }
+    }
+    pthread_mutex_unlock( &h->rts->net_mutex );
+
+    SMX_LOG_NET( h, notice, "pre init done" );
+
+    return 0;
+}
+
+/*****************************************************************************/
+static int smx_net_init_dynamic( smx_net_t* h, smx_channel_t* conf_port )
+{
+    smx_msg_t* msg;
+    smx_channel_err_t c_err;
+    bson_error_t b_err;
+
+    if( h->conf_port_name == NULL )
+    {
+        return 0;
+    }
+
+    conf_port = smx_get_channel_by_name( h->sig->in.ports,
+            h->sig->in.count, h->conf_port_name );
+    if( conf_port == NULL )
+    {
+        SMX_LOG_NET( h, error,
+                "dynamic configuration port '%s' does not exist",
+                h->conf_port_name );
+        pthread_barrier_wait( &h->rts->init_done );
+        return -1;
+    }
+    SMX_LOG_NET( h, notice, "awaiting dynamic configuration..." );
+    smx_channel_set_filter( h, conf_port, 1, "json" );
+    smx_set_read_timeout( conf_port, h->conf_port_timeout / 1000,
+            ( h->conf_port_timeout % 1000 ) * 1000000 );
+    msg = smx_channel_await_and_read( h, conf_port );
+    if( msg == NULL )
+    {
+        c_err = smx_get_read_error( conf_port );
+        if( c_err == SMX_CHANNEL_ERR_TIMEOUT )
+        {
+            SMX_LOG_NET( h, warn, "read operation dynamic configuration"
+                    " port '%s' timed out", h->conf_port_name );
+        }
+        SMX_LOG_NET( h, error, "failed to read dynamic configuration" );
+        pthread_barrier_wait( &h->rts->init_done );
+        return -1;
+    }
+    else
+    {
+        h->dyn_conf = bson_new_from_json( msg->data, msg->size, &b_err );
+        if( h->dyn_conf == NULL )
+        {
+            SMX_LOG( h, error, "unable to parse dynamic configuration" );
+            pthread_barrier_wait( &h->rts->init_done );
+            return -1;
+        }
+        SMX_LOG( h, debug, "received dynamic configuration: %s",
+                ( char* )msg->data );
+        h->conf = h->dyn_conf;
+        SMX_LOG( h, notice, "dynamic configuration received and"
+                " successfully parsed" );
+    }
+    SMX_MSG_DESTROY( h, msg );
+
+    return 0;
 }
 
 /*****************************************************************************/
@@ -700,11 +460,7 @@ void* smx_net_start_routine_with_shared_state( smx_net_t* h,
     double elapsed_wall;
     int state = SMX_NET_CONTINUE;
     int rc;
-    int i, tid;
-    smx_channel_t* conf_port = NULL;
-    smx_channel_err_t c_err;
-    smx_msg_t* msg;
-    bson_error_t b_err;
+    int tid;
 
     if( h == NULL )
     {
@@ -721,7 +477,9 @@ void* smx_net_start_routine_with_shared_state( smx_net_t* h,
     }
 
     if( h->has_profiler )
+    {
         SMX_LOG_NET( h, notice, "profiler enabled" );
+    }
 
     if( h->priority < 0 )
     {
@@ -739,104 +497,20 @@ void* smx_net_start_routine_with_shared_state( smx_net_t* h,
     {
         h->shared_state_key = shared_state_key;
     }
-    if( init_shared != NULL && cleanup_shared != NULL
-            && h->shared_state_key != NULL )
-    {
-        SMX_LOG_NET( h, notice, "pre init net" );
-        if( h->static_conf == NULL )
-        {
-            SMX_LOG_NET( h, error, "no static net configuration available" );
-            pthread_barrier_wait( &h->rts->pre_init_done );
-            pthread_barrier_wait( &h->rts->init_done );
-            goto smx_terminate_net;
-        }
 
-        pthread_mutex_lock( &h->rts->net_mutex );
-        for( i = 0; i < h->rts->shared_state_cnt; i++ )
-        {
-            if( strcmp( h->rts->shared_state[i]->key, h->shared_state_key ) == 0 )
-            {
-                h->shared_state = h->rts->shared_state[i]->state;
-                SMX_LOG_NET( h, notice, "using already allocated shared state"
-                        " with key '%s'", h->shared_state_key );
-                break;
-            }
-        }
-        if( h->shared_state == NULL )
-        {
-            h->rts->shared_state[h->rts->shared_state_cnt] = smx_malloc(
-                    sizeof( struct smx_rts_shared_state_s ) );
-            h->rts->shared_state[h->rts->shared_state_cnt]->key =
-                h->shared_state_key;
-            h->rts->shared_state[h->rts->shared_state_cnt]->cleanup =
-                cleanup_shared;
-            h->rts->shared_state[h->rts->shared_state_cnt]->state = NULL;
-            rc = init_shared( h, &h->shared_state );
-            h->rts->shared_state[h->rts->shared_state_cnt]->state =
-                h->shared_state;
-            SMX_LOG_NET( h, notice, "shared state allocated with key '%s' at"
-                    " position '%d'", h->shared_state_key,
-                    h->rts->shared_state_cnt );
-            h->rts->shared_state_cnt++;
-            if( rc < 0 )
-            {
-                SMX_LOG_NET( h, error, "pre initialisation of net failed" );
-                pthread_barrier_wait( &h->rts->pre_init_done );
-                pthread_barrier_wait( &h->rts->init_done );
-                goto smx_terminate_net;
-            }
-        }
-        pthread_mutex_unlock( &h->rts->net_mutex );
-        SMX_LOG_NET( h, notice, "pre init done" );
+    rc = smx_net_init_shared_state( h, init_shared, cleanup_shared );
+    if( rc < 0 )
+    {
+        goto smx_terminate_net;
     }
 
     pthread_barrier_wait( &h->rts->pre_init_done );
 
-    if( h->conf_port_name != NULL )
+    smx_channel_t* conf_port = NULL;
+    rc = smx_net_init_dynamic( h, conf_port );
+    if( rc < 0 )
     {
-        conf_port = smx_get_channel_by_name( h->sig->in.ports,
-                h->sig->in.count, h->conf_port_name );
-        if( conf_port == NULL )
-        {
-            SMX_LOG_NET( h, error,
-                    "dynamic configuration port '%s' does not exist",
-                    h->conf_port_name );
-            pthread_barrier_wait( &h->rts->init_done );
-            goto smx_terminate_net;
-        }
-        SMX_LOG_NET( h, notice, "awaiting dynamic configuration..." );
-        smx_channel_set_filter( h, conf_port, 1, "json" );
-        smx_set_read_timeout( conf_port, h->conf_port_timeout / 1000,
-                ( h->conf_port_timeout % 1000 ) * 1000000 );
-        msg = smx_channel_await_and_read( h, conf_port );
-        if( msg == NULL )
-        {
-            c_err = smx_get_read_error( conf_port );
-            if( c_err == SMX_CHANNEL_ERR_TIMEOUT )
-            {
-                SMX_LOG_NET( h, warn, "read operation dynamic configuration"
-                        " port '%s' timed out", h->conf_port_name );
-            }
-            SMX_LOG_NET( h, error, "failed to read dynamic configuration" );
-            pthread_barrier_wait( &h->rts->init_done );
-            goto smx_terminate_net;
-        }
-        else
-        {
-            h->dyn_conf = bson_new_from_json( msg->data, msg->size, &b_err );
-            if( h->dyn_conf == NULL )
-            {
-                SMX_LOG( h, error, "unable to parse dynamic configuration" );
-                pthread_barrier_wait( &h->rts->init_done );
-                goto smx_terminate_net;
-            }
-            SMX_LOG( h, debug, "received dynamic configuration: %s",
-                    ( char* )msg->data );
-            h->conf = h->dyn_conf;
-            SMX_LOG( h, notice, "dynamic configuration received and"
-                    " successfully parsed" );
-        }
-        SMX_MSG_DESTROY( h, msg );
+        goto smx_terminate_net;
     }
 
     if( h->conf == NULL )

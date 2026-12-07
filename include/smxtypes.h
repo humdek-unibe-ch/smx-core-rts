@@ -50,10 +50,12 @@
 typedef enum smx_channel_err_e smx_channel_err_t;
 typedef enum smx_channel_state_e smx_channel_state_t; /**< #smx_channel_state_e */
 typedef enum smx_channel_type_e smx_channel_type_t;   /**< #smx_channel_type_e */
+typedef enum smx_channel_semantic_e smx_channel_semantic_t;   /**< #smx_channel_semantic_e */
 /** #smx_config_error_e */
 typedef enum smx_config_error_e smx_config_error_t;
 /** #smx_config_map_error_e */
 typedef enum smx_config_map_error_e smx_config_map_error_t;
+typedef enum smx_net_type_e smx_net_type_t;   /**< #smx_net_type_e */
 /** #smx_profiler_action_e */
 typedef enum smx_profiler_action_ch_e smx_profiler_action_ch_t;
 typedef enum smx_profiler_action_msg_e smx_profiler_action_msg_t;
@@ -126,6 +128,15 @@ enum smx_channel_type_e
 };
 
 /**
+ * @brief Streamix channel semantics
+ */
+enum smx_channel_semantic_e
+{
+    SMX_CHANNEL_SEMANTIC_SAMPLE,
+    SMX_CHANNEL_SEMANTIC_RECORD,
+};
+
+/**
  * The list of config read errors.
  */
 enum smx_config_error_e
@@ -150,6 +161,18 @@ enum smx_config_map_error_e
     SMX_CONFIG_MAP_ERROR_MAP_COUNT_EXCEEDED = -293,
     SMX_CONFIG_MAP_ERROR_NO_MAP_ITEM = -292,
     SMX_CONFIG_MAP_ERROR_BAD_TYPE_OPTION = -291,
+};
+
+/**
+ * @brief Streamix channel semantics
+ */
+enum smx_net_type_e
+{
+    SMX_NET_TYPE_BOX,
+    SMX_NET_TYPE_SRC,
+    SMX_NET_TYPE_SNK,
+    SMX_NET_TYPE_PRC,
+    SMX_NET_TYPE_CTL,
 };
 
 /**
@@ -214,16 +237,17 @@ enum smx_thread_state_e
  */
 struct smx_channel_s
 {
-    int                 id;         /**< the id of the channel */
-    smx_channel_type_t  type;       /**< type of the channel */
-    char*               name;       /**< name of the channel */
-    smx_fifo_t*         fifo;       /**< ::smx_fifo_s */
-    smx_guard_t*        guard;      /**< ::smx_guard_s */
-    smx_collector_t*    collector;  /**< ::smx_collector_s, collect signals */
-    smx_channel_end_t*  sink;       /**< ::smx_channel_end_s */
-    smx_channel_end_t*  source;     /**< ::smx_channel_end_s */
-    zlog_category_t*    cat;        /**< zlog category of a channel end */
-    pthread_mutex_t     ch_mutex;   /**< mutual exclusion */
+    int                    id;         /**< the id of the channel */
+    smx_channel_type_t     type;       /**< type of the channel */
+    smx_channel_semantic_t semantic;   /**< semantics of the channel */
+    char*                  name;       /**< name of the channel */
+    smx_fifo_t*            fifo;       /**< ::smx_fifo_s */
+    smx_guard_t*           guard;      /**< ::smx_guard_s */
+    smx_collector_t*       collector;  /**< ::smx_collector_s, collect signals */
+    smx_channel_end_t*     sink;       /**< ::smx_channel_end_s */
+    smx_channel_end_t*     source;     /**< ::smx_channel_end_s */
+    zlog_category_t*       cat;        /**< zlog category of a channel end */
+    pthread_mutex_t        ch_mutex;   /**< mutual exclusion */
 };
 
 /**
@@ -376,6 +400,7 @@ struct smx_net_s
     bool                is_disabled; /**< is net disabled */
     /** the thread priority of the net. 0 means ET, >0 means TT */
     int                 priority;
+    smx_net_type_t      type;         /**< The type of the net */
     unsigned int        id;           /**< a unique net id */
     unsigned long       count;        /**< loop counter */
     /** The expected loop rate per second. */

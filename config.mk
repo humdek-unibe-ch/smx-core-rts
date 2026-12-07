@@ -9,8 +9,8 @@
 
 # The version number of the box library ($(VMAJ).$(VMIN).$(VREV))
 VMAJ = 1
-VMIN = 5
-VREV = 2
+VMIN = 6
+VREV = 0
 VDEB = 1
 
 # the RTS library

@@ -341,14 +341,15 @@ void smx_channel_change_write_state( smx_channel_t* ch,
  *                  channel creation)
  * @param len       length of a FIFO
  * @param type      type of the buffer
+ * @param semantic  semantic of the channel messages
  * @param id        unique identifier of the channel
  * @param name      name of the channel
  * @param cat_name  name of the channel zlog category
  * @return          a pointer to the created channel or NULL
  */
 smx_channel_t* smx_channel_create( int* ch_cnt, int len,
-        smx_channel_type_t type, int id, const char* name,
-        const char* cat_name );
+        smx_channel_type_t type, smx_channel_semantic_t semantic, int id,
+        const char* name, const char* cat_name );
 
 /**
  * Create a channel end.
